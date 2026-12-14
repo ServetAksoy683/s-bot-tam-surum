@@ -138,6 +138,17 @@ class MainActivity : Activity() {
             val r = Brain.reply(this, msg, screen)
             if (r == null) {
                 lastUnknown = msg
+                status.text = "Gemini'den ogreniliyor..."
+                thread {
+                    val learned = Brain.autoLearnFromGemini(this@MainActivity, msg, screen)
+                    runOnUiThread {
+                        status.text = if (CaptureService.running) "Ekran izleniyor" else "Cevrimdisi - senin egitigin bot"
+                        if (learned != null) {
+                            lastUnknown = ""
+                            bubble(learned, false)
+                        }
+                    }
+                }
                 bubble(if (screen.isNotBlank()) "Bunu henüz bilmiyorum. Bu ekranı görünce ne diyeceğimi öğretmek için kep simgesine dokun."
                        else Brain.UNKNOWN, false)
             } else bubble(r, false)

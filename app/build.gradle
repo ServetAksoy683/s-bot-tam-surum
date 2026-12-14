@@ -1,8 +1,20 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace 'com.ogren.bot'
     compileSdk 34
-    defaultConfig { applicationId 'com.sbot.app'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+    defaultConfig {
+        def localProps = new Properties()
+        def localFile = rootProject.file("local.properties")
+        if (localFile.exists()) {
+            localProps.load(new FileInputStream(localFile))
+        }
+        def gemKey = localProps.getProperty("GEMINI_API_KEY", "").replace('"', '')
+        buildConfigField "String", "GEMINI_API_KEY", "\"${gemKey}\""
+ applicationId 'com.sbot.app'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
 }

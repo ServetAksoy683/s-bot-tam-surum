@@ -1,5 +1,7 @@
 package com.ogren.bot
 
+import com.ogren.bot.BuildConfig
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -112,4 +114,48 @@ object Brain {
         if (a == b) return 1.0
         return maxOf(dice(stems(a), stems(b)), 0.95 * dice(grams(a), grams(b)))
     }
+
+    fun autoLearnFromGemini(ctx: android.content.Context, question: String, screen: String): String? {
+        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
+        if (apiKey.isEmpty() || apiKey.contains("BURAYA_GEMINI_API_ANAHTARINI_YAZ")) return null
+        return try {
+            val url = java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
+            val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15000
+                readTimeout = 20000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
+            val prompt = buildString {
+                append("Sen S-Bot adinda Turkce sohbet asistanisin. Kullanicinin sorusunu akici, dogal ve net bir Turkceyle yanitla; uygun oldugunda kisa bir ornek ver. ")
+                if (screen.isNotBlank()) append("Ekran/resim metni: ${screen.take(1200)}. ")
+                append("Soru: $question")
+            }
+            val escapedPrompt = org.json.JSONObject.quote(prompt)
+            val body = "{\"contents\":[{\"parts\":[{\"text\":$escapedPrompt}]}]}"
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            if (conn.responseCode !in 200..299) {
+                conn.disconnect()
+                return null
+            }
+            val respText = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            conn.disconnect()
+            val root = org.json.JSONObject(respText)
+            val candidates = root.optJSONArray("candidates") ?: return null
+            if (candidates.length() == 0) return null
+            val parts = candidates.getJSONObject(0)
+                .optJSONObject("content")
+                ?.optJSONArray("parts") ?: return null
+            if (parts.length() == 0) return null
+            val answer = parts.getJSONObject(0).optString("text", "").trim()
+            if (answer.isNotEmpty()) {
+                teach(ctx, question, answer, screen)
+                answer
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 }
